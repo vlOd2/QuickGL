@@ -1,17 +1,10 @@
 ﻿namespace QGLBindingsGen.CParsing;
 
-internal class CType
+internal class CType(string name, int pointerCount = 0, string nativeConvertedName = null)
 {
-    public string Name;
-    public int PointerCount;
-    public string NativeConvertedName;
-
-    public CType(string name, int pointerCount = 0, string nativeConvertedName = null)
-    {
-        Name = name;
-        PointerCount = pointerCount;
-        NativeConvertedName = nativeConvertedName;
-    }
+    public string Name = name;
+    public int PointerCount = pointerCount;
+    public string NativeConvertedName = nativeConvertedName;
 
     public override string ToString() => Name + "".PadRight(PointerCount, '*');
 }

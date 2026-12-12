@@ -1,11 +1,25 @@
 ﻿using System.Globalization;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace QGLBindingsGen.CParsing;
 
-internal partial class CTypeConverter
+internal partial class CTypeConverter(CParserContext ctx)
 {
+    private static readonly List<string> RESERVED_NAMES =
+    [
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class",
+            "const", "continue", "decimal", "default", "delegate", "do", "double", "else", "enum",
+            "event", "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach",
+            "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock", "long",
+            "namespace", "new", "null", "object", "operator", "out", "override", "params", "private",
+            "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof",
+            "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof",
+            "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while"
+    ];
+    private readonly CParserContext ctx = ctx;
+    private readonly List<(CType, bool)> pending = [];
+    private bool scheduleUnknown;
+
     #region Patterns
     [GeneratedRegex(@"\[\d+\]")]
     private static partial Regex ArraySizeRemovalPattern();
@@ -16,26 +30,6 @@ internal partial class CTypeConverter
     [GeneratedRegex(@"\b(const|volatile|restrict|inline)\b")]
     private static partial Regex QualifierPattern();
     #endregion
-    private CParserContext ctx;
-    private List<(CType, bool)> pending = [];
-    private bool scheduleUnknown;
-
-    public CTypeConverter(CParserContext ctx)
-    {
-        this.ctx = ctx;
-    }
-
-    private static readonly List<string> RESERVED_NAMES =
-    [
-        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class",
-        "const", "continue", "decimal", "default", "delegate", "do", "double", "else", "enum",
-        "event", "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach",
-        "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock", "long",
-        "namespace", "new", "null", "object", "operator", "out", "override", "params", "private",
-        "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof",
-        "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof",
-        "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while"
-    ];
 
     // doesn't handle octal numbers, but those are almost never used anyway
     public static (CType type, string value) ProcessConstant(string s)
@@ -49,6 +43,17 @@ internal partial class CTypeConverter
             s = s[2..];
             if (!ulong.TryParse(s, NumberStyles.HexNumber, null, out value))
                 return (null, null);
+        }
+        else if (s.StartsWith('0'))
+        {
+            try
+            {
+                value = Convert.ToUInt64(s, 8);
+            }
+            catch 
+            {
+                return (null, null);
+            }
         }
         else if (!ulong.TryParse(s, null, out value))
         {
@@ -79,6 +84,7 @@ internal partial class CTypeConverter
             return (new("long"), $"0x{(long)value:X8}");
         else if (value > 0x7FFFFFFF)
             return (new("uint"), $"0x{(uint)value:X8}");
+
         return (new("int"), $"0x{(int)value:X8}");
     }
 
@@ -90,46 +96,36 @@ internal partial class CTypeConverter
         return name;
     }
 
+    // must be passed the actual type, not an alias
     private (string, int, string) ConvertType(string type, int ptrCount, bool convertCallbacks)
     {
         string convertedType = null;
         string nativeConvertedName = null;
-        foreach (CDefinition def in ctx.Definitions)
-        {
-            if (type == def.Name)
-            {
-                if (def.Callback != null && convertCallbacks)
-                {
-                    convertedType = "nint";
-                    ptrCount--;
-                    if (ptrCount < 0)
-                        ptrCount = 0;
-                    nativeConvertedName = def.Name;
-                }
-                else
-                    convertedType = type;
-                break;
-            }
-        }
 
-        foreach (CStruct s in ctx.Structs)
+        if (ctx.Definitions.FirstOrDefault(d => d.Name == type) is CDefinition def)
         {
-            if (type == s.Name)
+            if (def.Callback != null && convertCallbacks)
             {
+                convertedType = "nint";
+                ptrCount--;
+                if (ptrCount < 0)
+                    ptrCount = 0;
+                nativeConvertedName = def.Name;
+            }
+            else
                 convertedType = type;
-                break;
-            }
+
+            goto eval;
         }
 
-        foreach (CEnum e in ctx.Enums)
+        if (ctx.Structs.FirstOrDefault(s => s.Name == type) is not null ||
+            ctx.Enums.FirstOrDefault(e => e.Name == type) is not null)
         {
-            if (type == e.Name)
-            {
-                convertedType = type;
-                break;
-            }
+            convertedType = type;
+            goto eval;
         }
 
+    eval:
         convertedType ??= type switch
         {
             "void" => "void",
@@ -156,6 +152,17 @@ internal partial class CTypeConverter
             "uint64_t" => "ulong",
             "intptr_t" => "nint",
             "uintptr_t" => "nuint",
+            // KHR/khrplatform.h
+            "khronos_int8_t" => "byte",
+            "khronos_uint8_t" => "byte",
+            "khronos_int16_t" => "short",
+            "khronos_uint16_t" => "ushort",
+            "khronos_int32_t" => "int",
+            "khronos_float_t" => "float",
+            "khronos_intptr_t" => "nint",
+            "khronos_ssize_t" => "nuint",
+            "khronos_int64_t" => "long",
+            "khronos_uint64_t" => "ulong",
             _ => null
         };
         convertedType ??= ctx.TypeMap.GetValueOrDefault(type);
@@ -163,11 +170,23 @@ internal partial class CTypeConverter
         return (convertedType, ptrCount, nativeConvertedName);
     }
 
-    public (CType, string) Convert(string type, string argName, bool convertCallbacks)
+    public (CType, string) ConvertType(string type, string argName, bool convertCallbacks)
     {
+        // initial alias
+        CTypeAlias alias = null;
+
         type = QualifierPattern().Replace(type, "").Trim();
-        int ptrCount = type.Where(c => c == '*').Count();
+        int ptrCount = type.Count(c => c == '*');
         type = type.Replace("*", "").Trim();
+
+        while (ctx.TypeAliases.FirstOrDefault(a => a.Name == type) is CTypeAlias _alias)
+        {
+            alias ??= _alias;
+            type = _alias.ActualType;
+            // AliasedType -> void* ; AliasedType* -> void**
+            ptrCount += type.Count(c => c == '*');
+            type = type.Replace("*", "").Trim();
+        }
 
         if (argName != null)
         {
@@ -184,6 +203,7 @@ internal partial class CTypeConverter
             else
             {
                 Match match = ArraySizePattern().Match(argName);
+
                 if (match.Success)
                 {
                     ptrCount++;
@@ -206,10 +226,15 @@ internal partial class CTypeConverter
 
             convertedType = "nint";
             ptrCount = 0;
+
             if (!ctx.UnknownTypes.Contains(type))
             {
                 ctx.UnknownTypes.Add(type);
-                Logger.Warn($"Unknown type: {type}");
+
+                if (alias != null)
+                    Logger.Warn($"Unknown type: {alias.ActualType} (aliased as {alias.Name})");
+                else
+                    Logger.Warn($"Unknown type: {type}");
             }
         }
 
@@ -239,15 +264,18 @@ internal partial class CTypeConverter
             int ptrCount = typeObj.PointerCount;
 
             (string convertedType, ptrCount, string nativeConvertedName) = ConvertType(type, ptrCount, convertCallbacks);
+
             if (convertedType == null)
             {
                 typeObj.Name = "nint";
                 typeObj.PointerCount = 0;
+
                 if (!ctx.UnknownTypes.Contains(type))
                 {
                     ctx.UnknownTypes.Add(type);
                     Logger.Warn($"[Pending] Unknown type: {type}");
                 }
+
                 unknownCount++;
                 continue;
             }

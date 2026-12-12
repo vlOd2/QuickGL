@@ -1,5 +1,4 @@
-﻿using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace QGLBindingsGen.CParsing;
 
@@ -39,6 +38,7 @@ internal static partial class CParser
         foreach (string line in lines)
         {
             CConstant cconst = CConstant.Parse(line);
+
             if (cconst != null)
             {
                 if (!ctx.CheckSymbol(cconst.Name))
@@ -46,7 +46,9 @@ internal static partial class CParser
                 ctx.Constants.Add(cconst);
                 continue;
             }
+
             CDefinition def = CDefinition.ParseOpaqueStruct(line);
+
             if (def != null && ctx.CheckSymbol(def.Name))
                 ctx.Definitions.Add(def);
         }
@@ -55,12 +57,14 @@ internal static partial class CParser
     private static async Task<string[]> ParseStructsLazy(List<string> lines, CParserContext ctx) => await Task.Run(() =>
     {
         string[] structNames = CStruct.ParseAllNames(lines);
+
         foreach (CDefinition def in structNames.Select(name => new CDefinition(name, null)))
         {
             if (!ctx.CheckSymbol(def.Name))
                 continue;
             ctx.Definitions.Add(def);
         }
+
         return structNames;
     });
 
@@ -69,8 +73,10 @@ internal static partial class CParser
         foreach (string line in lines)
         {
             CDefinition def = CDefinition.ParseCallback(ctx, line);
+
             if (def == null || !ctx.CheckSymbol(def.Name))
                 continue;
+
             ctx.Definitions.Add(def);
         }
     });
@@ -87,6 +93,7 @@ internal static partial class CParser
                 ctx.RemoveSymbol(def.Name);
                 continue;
             }
+
             ctx.Definitions.Add(def);
         }
 
@@ -94,6 +101,7 @@ internal static partial class CParser
         {
             if (!ctx.CheckSymbol(s.Name))
                 continue;
+
             ctx.Structs.Add(s);
         }
     });
@@ -103,8 +111,10 @@ internal static partial class CParser
         foreach (string line in lines)
         {
             CFunction func = CFunction.Parse(ctx, line);
+
             if (func == null || !ctx.CheckSymbol(func.Name))
                 continue;
+
             ctx.Functions.Add(func);
         }
     });

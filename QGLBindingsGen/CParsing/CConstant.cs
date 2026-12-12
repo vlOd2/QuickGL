@@ -3,24 +3,17 @@ using System.Text.RegularExpressions;
 
 namespace QGLBindingsGen.CParsing;
 
-internal partial class CConstant
+internal partial class CConstant(string name, string value, CType type)
 {
+    public string Name = name;
+    public string Value = value;
+    public CType CType = type;
+    public bool IsExpression => CType == null;
+
     #region Patterns
     [GeneratedRegex(@"#define ([a-zA-Z0-9_]+)\s+((?:0x[0-9a-zA-Z]*)|(?:[\-0-9.]+)|(?:(?:\()?[\-a-zA-Z0-9| _]*(?:\))?))")]
     private static partial Regex MacroPattern();
     #endregion
-
-    public string Name;
-    public string Value;
-    public CType CType;
-    public bool IsExpression => CType == null;
-
-    public CConstant(string name, string value, CType type)
-    {
-        Name = name;
-        Value = value;
-        CType = type;
-    }
 
     public static CConstant Parse(string line)
     {
@@ -37,20 +30,24 @@ internal partial class CConstant
         {
             using DataTable dataTable = new();
             object computedVal = DBNull.Value;
+
             try
             {
                 computedVal = dataTable.Compute(rawValue, "");
             }
             catch { }
+
             if (computedVal != DBNull.Value)
             {
                 (type, value) = CTypeConverter.ProcessConstant(computedVal.ToString());
+
                 if (type != null)
                 {
                     Logger.Warn($"[EXPERIMENTAL] Computed constant: {rawValue} -> {computedVal}");
                     goto success;
                 }
             }
+
             // I am hoping this is large enough for most
             return new CConstant(name, rawValue, rawValue.Contains('-') ? new CType("int") : new CType("uint"));
         }

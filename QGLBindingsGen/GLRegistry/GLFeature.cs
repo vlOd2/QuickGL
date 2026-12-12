@@ -2,18 +2,10 @@
 
 namespace QGLBindingsGen.GLRegistry;
 
-internal class GLFeature
+internal class GLFeature(string name, bool isExtension, bool isEs, CParserContext ctx)
 {
-    public string Name;
-    public bool IsExtension;
-    public bool IsES;
-    public CParserContext ParserContext;
-
-    public GLFeature(string name, bool isExtension, bool isEs, CParserContext ctx)
-    {
-        Name = name;
-        IsExtension = isExtension;
-        IsES = isEs;
-        ParserContext = ctx;
-    }
+    public string Name = name;
+    public bool IsExtension = isExtension;
+    public bool IsES = isEs;
+    public CParserContext ParserContext = ctx;
 }

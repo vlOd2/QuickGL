@@ -1,7 +1,4 @@
-﻿// Licensed under the MIT License. Copyright (c) 2025 vlOd
-// Refer to the LICENSE file for more information
-
-using System.Text;
+﻿using System.Text;
 
 namespace QGLBindingsGen;
 

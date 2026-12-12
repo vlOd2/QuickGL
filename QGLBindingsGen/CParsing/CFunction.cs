@@ -4,17 +4,18 @@ namespace QGLBindingsGen.CParsing;
 
 internal partial class CFunction
 {
-    #region Patterns
-    [GeneratedRegex(@"^\s*([a-zA-Z0-9_ ]+\**?) (\**?[a-zA-Z0-9_]+)\((.*)\)\s*?;")]
-    private static partial Regex FuncPattern();
-    #endregion
     public readonly string Name;
     public readonly CType ReturnType;
     public readonly Dictionary<string, CType> Args;
 
+    #region Patterns
+    [GeneratedRegex(@"^\s*([a-zA-Z0-9_ ]+\**?) (\**?[a-zA-Z0-9_]+)\((.*)\)\s*?;")]
+    private static partial Regex FuncPattern();
+    #endregion
+
     public CFunction(CParserContext ctx, string name, string returnType, string args)
     {
-        (ReturnType, Name) = ctx.TypeConv.Convert(returnType, name, false);
+        (ReturnType, Name) = ctx.TypeConv.ConvertType(returnType, name, false);
         Args = CArgParser.Parse(ctx, name, args, false);
     }
 

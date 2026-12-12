@@ -1,34 +1,10 @@
-﻿// MIT License
-// 
-// Copyright (c) 2026 vlOd
-// 
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-// 
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-// 
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
-
-using QuickGL.Bindings;
-using QuickGL.Internal;
+﻿using QuickGL.Bindings;
 using System.Text.RegularExpressions;
 
 namespace QuickGL;
 
 public static unsafe partial class QGL
 {
-    private static OpenALLoader alLoader;
     internal static bool initialized;
     internal static QGLGetProcAddress glLoader;
 
@@ -90,21 +66,6 @@ public static unsafe partial class QGL
             throw new GLException("Invalid GL loader function");
         ParseGLVersion();
         GLBindingsManager.Load();
-    }
-
-    /// <summary>
-    /// Loads OpenAL's AL/ALC functions
-    /// </summary>
-    /// <param name="winLibName">the OpenAL library name to use on Windows platforms, null for default</param>
-    /// <param name="unixLibName">the OpenAL library name to use on Unix platforms, null for default</param>
-    /// <exception cref="GLException"></exception>
-    public static void LoadAL(string winLibName = null, string unixLibName = null)
-    {
-        if (!initialized)
-            throw new GLException("Not initialized");
-        alLoader = new(winLibName, unixLibName);
-        AL.Load();
-        ALC.Load();
     }
 
     #region GL context helpers
@@ -181,7 +142,6 @@ public static unsafe partial class QGL
     }
     #endregion
 
-    #region Proc address
     /// <summary>
     /// Gets the native pointer to an OpenGL function<br />
     /// Attempting to resolve invalid/unavailable functions will return an undefined value
@@ -196,31 +156,13 @@ public static unsafe partial class QGL
         return glLoader(name);
     }
 
-    internal static nint GetALProcAddress(string name)
-    {
-        nint handle = alLoader.GetProcAddress(name);
-        if (handle == nint.Zero)
-        {
-            Console.Error.WriteLine($"[QuickGL] Could not find OpenAL method: {name}");
-            return nint.Zero;
-        }
-        return handle;
-    }
-    #endregion
-
     /// <summary>
     /// Cleans up QuickGL and releases any unmanaged resources
     /// </summary>
     public static void Destroy()
     {
         GLBindingsManager.Unload();
-        AL.Unload();
-        ALC.Unload();
-
-        alLoader?.Dispose();
         glLoader = null;
-        alLoader = null;
-
         GLVersionMajor = GLVersionMinor = 0;
         initialized = false;
     }

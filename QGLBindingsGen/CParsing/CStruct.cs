@@ -1,30 +1,34 @@
-using System;
 using System.Text.RegularExpressions;
 
 namespace QGLBindingsGen.CParsing;
 
 internal partial class CStruct
 {
+    public string Name;
+    public Dictionary<string, CType> Fields;
+
     #region Patterns
     [GeneratedRegex(@"struct ([a-zA-Z0-9_*]+)\s*?{((?:.|\s)+?)\n}(?:[a-zA-Z0-9_* ]+)?;")]
     private static partial Regex StructPattern();
     #endregion
-    public string Name;
-    public Dictionary<string, CType> Fields;
 
     public CStruct(CParserContext ctx, string name, string rawFields)
     {
         Name = name;
 
         string fields = "";
+
         foreach (string line in rawFields.Split('\n'))
         {
             string l = line.Trim().Replace(";", "");
+
             if (l.StartsWith("//") || l.StartsWith("/*") || l.StartsWith('!') || l.StartsWith('*'))
                 continue;
+
             l = CParser.CommentPattern().Replace(l, "").Trim();
             fields += $"{l}, ";
         }
+
         if (fields.Length > 2)
             fields = fields[..^2].Trim();
 
@@ -34,15 +38,17 @@ internal partial class CStruct
     private static void SearchStructs(List<string> lines, Action<Match> handleStructMatch)
     {
         string currentStruct = null;
+
         for (int i = 0; i < lines.Count; i++)
         {
             string line = lines[i].Trim();
+
             if (currentStruct == null)
             {
                 if (!line.StartsWith("struct ") && !line.StartsWith("typedef struct "))
                     continue;
 
-                if (!CDefinition.OpaqueStructPattern().Match(line).Success)
+                if (!CDefinition.OpaqueStructPattern().IsMatch(line))
                     currentStruct = $"{line}\n";
             }
             else

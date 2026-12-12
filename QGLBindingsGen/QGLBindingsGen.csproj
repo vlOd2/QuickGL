@@ -6,6 +6,10 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>annotations</Nullable>
 		<SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+		
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
 		<RunWorkingDirectory>$(MSBuildProjectDirectory)\..\Bindgen</RunWorkingDirectory>
 	</PropertyGroup>
 
