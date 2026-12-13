@@ -1,6 +1,6 @@
-﻿using QGLBindingsGen.CParsing;
+﻿using QGLBindingsGen.Parser;
 
-namespace QGLBindingsGen.GLRegistry;
+namespace QGLBindingsGen.OpenGL;
 
 internal class GLFeature(string name, bool isExtension, bool isEs, CParserContext ctx)
 {

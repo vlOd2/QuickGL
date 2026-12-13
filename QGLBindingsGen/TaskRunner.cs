@@ -38,4 +38,8 @@ internal static class TaskRunner
             throw;
         }
     }
+
+    public static Task Run(string name, Action action) => Run(name, Task.Run(action));
+
+    public static Task<T> Run<T>(string name, Func<T> action) => Run(name, Task.Run(action));
 }

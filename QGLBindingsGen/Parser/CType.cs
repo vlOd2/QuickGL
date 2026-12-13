@@ -1,4 +1,4 @@
-﻿namespace QGLBindingsGen.CParsing;
+﻿namespace QGLBindingsGen.Parser;
 
 internal class CType(string name, int pointerCount = 0, string nativeConvertedName = null)
 {

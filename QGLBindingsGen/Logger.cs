@@ -4,7 +4,7 @@ namespace QGLBindingsGen;
 
 public class Logger
 {
-    public static List<LogTarget> Targets = [];
+    public static readonly List<LogTarget> Targets = [];
 
     public enum LogLevel
     {

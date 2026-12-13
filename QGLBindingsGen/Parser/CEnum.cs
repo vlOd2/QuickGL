@@ -1,19 +1,24 @@
-﻿namespace QGLBindingsGen.CParsing;
+﻿using QGLBindingsGen.CParsing;
+
+namespace QGLBindingsGen.Parser;
 
 internal class CEnum
 {
     public string Name;
+    public CType Type;
     public Dictionary<string, string> Values;
 
-    public CEnum(string name, Dictionary<string, string> values)
+    public CEnum(string name, CType type, Dictionary<string, string> values)
     {
         Name = name;
+        Type = type;
         Values = values;
     }
 
     public CEnum(string name, string rawValues)
     {
         Name = name;
+        Type = new("int");
         Values = [];
 
         foreach (string line in rawValues.Split('\n'))

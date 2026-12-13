@@ -1,7 +1,7 @@
 ﻿using System.Globalization;
 using System.Text;
 
-namespace QGLBindingsGen.Generate;
+namespace QGLBindingsGen.Helpers;
 
 public class IndentedStringBuilder
 {

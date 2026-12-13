@@ -1,3 +1,4 @@
+using QGLBindingsGen.Parser;
 using System.Data;
 using System.Text.RegularExpressions;
 

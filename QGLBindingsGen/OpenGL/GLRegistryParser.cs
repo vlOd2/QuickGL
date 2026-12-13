@@ -1,9 +1,12 @@
 ﻿using QGLBindingsGen.CParsing;
+using QGLBindingsGen.Parser;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml;
 
-namespace QGLBindingsGen.GLRegistry;
+namespace QGLBindingsGen.OpenGL;
+
+internal record GLParsedRegistry(CParserContext BaseContext, List<GLFeature> Features);
 
 internal static partial class GLRegistryParser
 {
@@ -13,6 +16,7 @@ internal static partial class GLRegistryParser
     private static void ParseEnums(CParserContext ctx, XmlDocument root)
     {
         Dictionary<string, Dictionary<string, string>> enums = [];
+        CType eType = new("int");
 
         foreach (XmlElement enm in root.GetElementsByTagName("enum"))
         {
@@ -22,6 +26,9 @@ internal static partial class GLRegistryParser
 
             if (type == null)
                 continue;
+
+            if (type.Name != "int")
+                eType = type;
 
             string[] groups = enm.GetAttribute("group").Trim().Split(',',
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -43,11 +50,13 @@ internal static partial class GLRegistryParser
                     string vendor = parent.GetAttribute("vendor").Trim();
                     int _start = start.StartsWith("0x") ? int.Parse(start[2..], NumberStyles.HexNumber) : int.Parse(start);
                     int _end = end.StartsWith("0x") ? int.Parse(end[2..], NumberStyles.HexNumber) : int.Parse(end);
-                    group = $"{vendor}_0x{_start:X}_0x{_end:X}";
+                    group = $"Ven_{vendor}_0x{_start:X}_0x{_end:X}";
                 }
 
                 groups = [group];
             }
+
+            groups = [.. groups.Select(s => $"GL{s}")];
 
             foreach (string group in groups)
             {
@@ -65,7 +74,8 @@ internal static partial class GLRegistryParser
         {
             if (!ctx.CheckSymbol(enm.Key))
                 continue;
-            ctx.Enums.Add(new CEnum(enm.Key, enm.Value));
+
+            ctx.Enums.Add(new CEnum(enm.Key, eType, enm.Value));
         }
     }
 
@@ -113,12 +123,12 @@ internal static partial class GLRegistryParser
 
             if (EnumArgTypePattern().Match(type) is { Success: true } && node.Attributes["group"] is XmlAttribute group)
             {
-                string enumType = group.Value;
+                string enumType = $"GL{group.Value}";
 
                 if (ctx.Enums.FirstOrDefault(e => e.Name == enumType) is not null)
                     type = EnumArgTypePattern().Replace(type, enumType);
                 else
-                    Logger.Warn($"Argument type is enum but the enum type was not found: {enumType}");
+                    Logger.Warn($"Argument type is enum but the enum type was not found: {enumType[2..]}");
             }
 
             return type.Trim();
@@ -167,6 +177,9 @@ internal static partial class GLRegistryParser
     private static CParserContext BuildFeature(CParserContext baseCtx, XmlElement feature)
     {
         CParserContext context = new(baseCtx);
+
+        foreach (CFunction func in context.Functions)
+            context.RemoveSymbol(func.Name);
         context.Functions.Clear();
 
         foreach (XmlElement require in feature.GetElementsByTagName("require"))
@@ -196,19 +209,19 @@ internal static partial class GLRegistryParser
         return context;
     }
 
-    public static async Task<List<GLFeature>> Parse(string[] registryData, List<string> allowedFeatures, List<string> allowedExt)
+    public static async Task<GLParsedRegistry> Parse(string[] registryData, List<string> allowedFeatures, List<string> allowedExt)
     {
         XmlDocument root = new();
         root.Load(new StringReader(string.Join('\n', registryData)));
 
         CParserContext baseCtx = new();
-        ParseEnums(baseCtx, root);
-        ParseTypes(baseCtx, root);
-        ParseCommands(baseCtx, root);
-
         List<GLFeature> features = [];
 
-        await TaskRunner.Run("Parsing features", Task.Run(async () =>
+        await TaskRunner.Run("Parse enums", () => ParseEnums(baseCtx, root));
+        await TaskRunner.Run("Parse types", () => ParseTypes(baseCtx, root));
+        await TaskRunner.Run("Parse commands", () => ParseCommands(baseCtx, root));
+
+        await TaskRunner.Run("Build features", () =>
         {
             foreach (XmlElement feature in root.GetElementsByTagName("feature"))
             {
@@ -221,9 +234,9 @@ internal static partial class GLRegistryParser
                 CParserContext ctx = BuildFeature(baseCtx, feature);
                 features.Add(new GLFeature(name, false, api.Contains("gles"), ctx));
             }
-        }));
+        });
 
-        await TaskRunner.Run("Parsing extensions", Task.Run(async () =>
+        await TaskRunner.Run("Build extensions", () =>
         {
             foreach (XmlElement extension in root.GetElementsByTagName("extension"))
             {
@@ -248,8 +261,8 @@ internal static partial class GLRegistryParser
                 CParserContext ctx = BuildFeature(baseCtx, extension);
                 features.Add(new GLFeature(name, true, isEs, ctx));
             }
-        }));
+        });
 
-        return features;
+        return new(baseCtx, features);
     }
 }

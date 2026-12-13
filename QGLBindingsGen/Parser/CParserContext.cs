@@ -1,4 +1,6 @@
-namespace QGLBindingsGen.CParsing;
+using QGLBindingsGen.CParsing;
+
+namespace QGLBindingsGen.Parser;
 
 internal class CParserContext
 {

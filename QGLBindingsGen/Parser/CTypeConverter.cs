@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using QGLBindingsGen.Parser;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace QGLBindingsGen.CParsing;

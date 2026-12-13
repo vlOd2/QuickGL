@@ -1,6 +1,7 @@
 ﻿using QGLBindingsGen.CParsing;
+using QGLBindingsGen.Parser;
 
-namespace QGLBindingsGen.Generate;
+namespace QGLBindingsGen.Helpers;
 
 internal static class GeneratorStringBuilder
 {
@@ -10,12 +11,13 @@ internal static class GeneratorStringBuilder
             => builder
                 .AppendLine($"// This file has been automatically generated")
                 .AppendLine($"// Any changes made will be lost when regenerated")
+                .AppendLine("#pragma warning disable IDE0005")
+                .AppendLine("#pragma warning disable IDE1006")
+                .AppendLine()
                 .AppendLine("using QuickGL;")
                 .AppendLine("using System.Runtime.InteropServices;")
                 .AppendJoin(Environment.NewLine, imports?.Select(i => $"using {i};") ?? [])
-                .AppendLine()
-                .AppendLine()
-                .AppendLine("#pragma warning disable IDE1006")
+                .Append((imports?.Count ?? 0) > 0 ? Environment.NewLine : null)
                 .AppendLine()
                 .Append("namespace ")
                 .Append(ns)
@@ -42,6 +44,8 @@ internal static class GeneratorStringBuilder
             builder
                 .Append("public enum ")
                 .Append(e.Name)
+                .Append(" : ")
+                .Append(e.Type.Name)
                 .AppendLine()
                 .AppendLine("{")
                 .Indent();
@@ -51,9 +55,9 @@ internal static class GeneratorStringBuilder
                 if (value.Value != "")
                 {
                     if (value.Value.StartsWith('-'))
-                        builder.AppendLine($"{value.Key} = unchecked((int){value.Value}),");
+                        builder.AppendLine($"{value.Key} = unchecked((uint){value.Value}),");
                     else
-                        builder.AppendLine($"{value.Key} = {value.Value},");
+                        builder.AppendLine($"{value.Key} = {value.Value}u,");
                 }
                 else
                     builder.AppendLine($"{value.Key},");
@@ -63,22 +67,6 @@ internal static class GeneratorStringBuilder
                 .Unindent()
                 .AppendLine("}");
         }
-
-        public IndentedStringBuilder AppendFuncWrapper(CFunction func)
-            => builder
-                .Append("public static ").Append(func.ReturnType).Append(' ').Append(func.Name)
-                .Append('(')
-                .Append(string.Join(", ",
-                    func.Args.Select(p => $"{p.Value} {p.Key}")
-                ))
-                .Append(')')
-                .AppendLine()
-                .Append('{')
-                .Indent()
-                .Append("QGLFeature.VerifyFunc((nint)_").Append(func.Name).AppendLine(");")
-                .Append('_').Append(func.Name).Append('(').Append(string.Join(", ", func.Args.Keys)).AppendLine(");")
-                .Unindent()
-                .Append('}');
 
         public IndentedStringBuilder AppendStruct(CStruct s)
         {

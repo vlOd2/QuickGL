@@ -1,5 +1,8 @@
 ﻿using QuickGL.Bindings;
 using System.Text.RegularExpressions;
+using static QuickGL.Bindings.GLTypes;
+using static QuickGL.Bindings.GLTypes.GLStringName;
+using static QuickGL.Bindings.GLTypes.GLGetPName;
 
 namespace QuickGL;
 
@@ -71,44 +74,53 @@ public static unsafe partial class QGL
     #region GL context helpers
     private static void ParseGLVersion()
     {
-        delegate* unmanaged<uint, byte*> glGetString = (delegate* unmanaged<uint, byte*>)GetGLProcAddress("glGetString");
-        if (glGetString == null)
+        GL10._glGetString = (delegate* unmanaged<GLStringName, byte*>)GetGLProcAddress("glGetString");
+
+        if (GL10._glGetString == null)
             throw new GLException("Could not initialize OpenGL");
 
-        byte* versionRaw = glGetString(GL10.GL_VERSION);
+        byte* versionRaw = GL10._glGetString(GL_VERSION);
+
         if (versionRaw == null)
             throw new GLException("Could not figure out OpenGL version");
 
         using QGLString version = new(versionRaw);
         Match match = GLVersionRegex().Match(version);
+
         if (!match.Success)
             throw new GLException("Could not parse OpenGL version");
+
         GLVersionMajor = int.Parse(match.Groups[1].Value);
         GLVersionMinor = int.Parse(match.Groups[2].Value);
 
         if (GLVersionMajor >= 3)
         {
-            delegate* unmanaged<uint, uint, byte*> glGetStringi = (delegate* unmanaged<uint, uint, byte*>)GetGLProcAddress("glGetStringi");
-            delegate* unmanaged<uint, int*, byte*> glGetIntegerv = (delegate* unmanaged<uint, int*, byte*>)GetGLProcAddress("glGetIntegerv");
-            if (glGetStringi == null || glGetIntegerv == null)
+            GL30._glGetStringi = (delegate* unmanaged<GLStringName, uint, byte*>)GetGLProcAddress("glGetStringi");
+            GL10._glGetIntegerv = (delegate* unmanaged<GLGetPName, int*, void>)GetGLProcAddress("glGetIntegerv");
+
+            if (GL30._glGetStringi == null || GL10._glGetIntegerv == null)
                 throw new GLException("Could not figure out OpenGL extensions");
 
             int count;
-            glGetIntegerv(GL30.GL_NUM_EXTENSIONS, &count);
+            GL10._glGetIntegerv(GL_NUM_EXTENSIONS, &count);
 
             List<string> ext = [];
+
             for (int i = 0; i < count; i++)
             {
-                using QGLString str = new(glGetStringi(GL10.GL_EXTENSIONS, (uint)i));
+                using QGLString str = new(GL30._glGetStringi(GL_EXTENSIONS, (uint)i));
                 ext.Add(str.Data);
             }
+
             SupportedExtensions = [.. ext];
         }
         else
         {
-            byte* extensionsRaw = glGetString(GL10.GL_EXTENSIONS);
+            byte* extensionsRaw = GL10._glGetString(GL_EXTENSIONS);
+
             if (extensionsRaw == null)
                 throw new GLException("Could not figure out OpenGL extensions");
+
             using QGLString extensions = new(extensionsRaw);
             SupportedExtensions = ((string)extensions).Trim().Split(" ");
         }
