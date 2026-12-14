@@ -28,7 +28,7 @@ internal static class GLBuilder
             builder.Append('_').Append(func.Name)
                 .Append(" = ")
                 .Append("(").Append(TypeHelpers.GetFuncPointerType(func)).Append(")")
-                .Append("QGL.GetGLProcAddress(").Append('"').Append(func.Name).Append('"').AppendLine(");");
+                .Append("QGL.GetProcAddress(").Append('"').Append(func.Name).Append('"').AppendLine(");");
         }
 
         builder
@@ -74,12 +74,12 @@ internal static class GLBuilder
         }
     }
 
-    public static string BuildFeature(GLFeature feature, string ns)
+    public static string BuildFeature(GLFeature feature)
     {
         IndentedStringBuilder builder = new();
 
         builder
-            .AppendHeader(ns, [$"static {ns}.GLTypes"])
+            .AppendHeader(TypeHelpers.GetNamespace(feature), [$"static {TypeHelpers.BINDINGS_NAMESPACE}.GLTypes"])
             .AppendLine()
             .Append("public static unsafe class ")
             .AppendLine(TypeHelpers.GetClassName(feature))
@@ -101,12 +101,13 @@ internal static class GLBuilder
         return builder.ToString();
     }
 
-    public static string BuildBindingsManager(List<GLFeature> features, string ns)
+    public static string BuildBindingsManager(List<GLFeature> features)
     {
         IndentedStringBuilder builder = new();
 
         builder
-            .AppendHeader(ns, features.Any(feature => feature.IsExtension) ? [$"{ns}.Extensions"] : null)
+            .AppendHeader(TypeHelpers.BINDINGS_NAMESPACE, features.Any(feature => feature.IsExtension) ? 
+                [$"{TypeHelpers.BINDINGS_NAMESPACE}.Extensions"] : null)
             .AppendLine()
             .AppendLine($"internal static unsafe class GLBindingsManager")
             .AppendLine("{")
@@ -147,12 +148,12 @@ internal static class GLBuilder
         return builder.ToString();
     }
 
-    public static string BuildTypes(CParserContext context, string ns)
+    public static string BuildTypes(CParserContext context)
     {
         IndentedStringBuilder builder = new();
 
         builder
-            .AppendHeader(ns)
+            .AppendHeader(TypeHelpers.BINDINGS_NAMESPACE)
             .AppendLine()
             .AppendLine($"public static unsafe class GLTypes")
             .AppendLine("{")
