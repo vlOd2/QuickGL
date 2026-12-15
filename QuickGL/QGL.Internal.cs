@@ -3,11 +3,9 @@ using System.Text.RegularExpressions;
 using static QuickGL.Bindings.GLTypes;
 using static QuickGL.Bindings.GLTypes.GLStringName;
 using static QuickGL.Bindings.GLTypes.GLGetPName;
+using System.Runtime.InteropServices;
 
 namespace QuickGL;
-
-// TODO: remove QGLString
-#pragma warning disable CS0618 // Type or member is obsolete
 
 public static unsafe partial class QGL
 {
@@ -38,7 +36,7 @@ public static unsafe partial class QGL
         if (versionRaw == null)
             throw new GLException("Could not figure out OpenGL version");
 
-        using QGLString version = new(versionRaw);
+        string version = Marshal.PtrToStringUTF8((nint)versionRaw);
         Match match = GLVersionRegex().Match(version);
 
         if (!match.Success)
@@ -62,8 +60,8 @@ public static unsafe partial class QGL
 
             for (int i = 0; i < count; i++)
             {
-                using QGLString str = new(GL30._glGetStringi(GL_EXTENSIONS, (uint)i));
-                ext.Add(str.Data);
+                byte* ptr = GL30._glGetStringi(GL_EXTENSIONS, (uint)i);
+                ext.Add(Marshal.PtrToStringUTF8((nint)ptr));
             }
 
             SupportedExtensions = [.. ext];
@@ -75,8 +73,8 @@ public static unsafe partial class QGL
             if (extensionsRaw == null)
                 throw new GLException("Could not figure out OpenGL extensions");
 
-            using QGLString extensions = new(extensionsRaw);
-            SupportedExtensions = ((string)extensions).Trim().Split(" ");
+            string extensions = Marshal.PtrToStringUTF8((nint)extensionsRaw);
+            SupportedExtensions = extensions.Trim().Split(" ");
         }
     }
 
