@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="QGLBindingsGen/QGLBindingsGen.csproj" />
+  <Project Path="QuickGL.Test/QuickGL.Test.csproj" Id="bdd90738-ed3d-4756-a890-c801dd757dc9" />
   <Project Path="QuickGL/QuickGL.csproj" />
 </Solution>

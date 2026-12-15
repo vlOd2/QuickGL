@@ -31,4 +31,5 @@ Open either `Command Prompt` or `Powershell` in the repository and run:
 mkdir -p Bindgen
 dotnet run --project QGLBindingsGen --configuration Release
 dotnet build QuickGL
+dotnet test
 ```
